@@ -1,1 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>Expense Manager · Personal</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" async></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif; }
+    :root {
+      --bg: #f5f7fb; --surface: #ffffff; --surface-alt: #f0f2f7;
+      --text: #1e293b; --text-secondary: #64748b; --border: #e2e8f0;
+      --primary: #3b82f6; --primary-hover: #2563eb;
+      --income: #10b981; --expense: #ef4444; --warning: #f59e0b;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.04); --radius: 16px;
+    }
+    body.dark {
+      --bg: #0f172a; --surface: #1e293b; --surface-alt: #334155;
+      --text: #f1f5f9; --text-secondary: #94a3b8; --border: #334155;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; transition: background 0.2s, color 0.2s; min-height: 100vh; padding-bottom: 80px; -webkit-tap-highlight-color: transparent; }
+    .app-container { max-width: 800px; margin: 0 auto; padding: 16px; }
+    .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 4px; z-index: 100; box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04); }
+    .nav-item { background: none; border: none; color: var(--text-secondary); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 12px; cursor: pointer; transition: background 0.15s, color 0.15s; flex: 1; max-width: 90px; }
+    .nav-item.active { color: var(--primary); background: var(--surface-alt); font-weight: 600; }
+    .nav-item svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; }
+    @media (min-width: 700px) {
+      body { padding-bottom: 16px; padding-top: 76px; }
+      .nav-bar { top: 0; bottom: auto; border-top: none; border-bottom: 1px solid var(--border); padding: 8px 16px; max-width: 800px; left: 50%; transform: translateX(-50%); border-radius: 0 0 16px 16px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04); }
+    }
+    .card { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); border: 1px solid var(--border); margin-bottom: 16px; }
+    .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .stat-card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); display: flex; flex-direction: column; }
+    .stat-label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px; }
+    .stat-value { font-size: 22px; font-weight: 700; word-break: break-word; }
+    .stat-value.income { color: var(--income); } .stat-value.expense { color: var(--expense); } .stat-value.balance { color: var(--primary); }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .section-header h2 { font-size: 18px; font-weight: 600; }
+    .btn { background: var(--primary); color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:hover { background: var(--primary-hover); } .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); } .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: var(--expense); color: #fff; } .btn-danger:hover { background: #dc2626; }
+    .btn-sm { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: var(--text-secondary); }
+    input, select, textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 15px; background: var(--surface); color: var(--text); transition: border 0.15s; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
+    .radio-group { display: flex; gap: 12px; }
+    .radio-option { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; background: var(--surface); transition: all 0.15s; }
+    .radio-option.selected-income { border-color: var(--income); background: rgba(16, 185, 129, 0.1); }
+    .radio-option.selected-expense { border-color: var(--expense); background: rgba(239, 68, 68, 0.1); }
+    .radio-option input[type="radio"] { width: auto; accent-color: var(--primary); }
+    .transaction-list { list-style: none; }
+    .transaction-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+    .transaction-item:last-child { border-bottom: none; }
+    .transaction-info { flex: 1; min-width: 0; }
+    .transaction-desc { font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .transaction-meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+    .transaction-amount { font-weight: 700; font-size: 16px; white-space: nowrap; }
+    .transaction-amount.income { color: var(--income); } .transaction-amount.expense { color: var(--expense); }
+    .transaction-actions { display: flex; gap: 6px; }
+    .icon-btn { background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+    .icon-btn:hover { background: var(--surface-alt); }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .filter-bar input, .filter-bar select { flex: 1; min-width: 120px; padding: 10px 12px; font-size: 14px; }
+    .empty-state { text-align: center; padding: 32px 16px; color: var(--text-secondary); font-size: 14px; }
+    .empty-state svg { width: 48px; height: 48px; stroke: var(--text-secondary); margin-bottom: 8px; opacity: 0.5; }
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 12px 20px; border-radius: 30px; font-size: 14px; z-index: 400; box-shadow: 0 4px 16px rgba(0,0,0,0.2); max-width: 90%; text-align: center; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+    @media (max-width: 480px) { .dashboard-grid { grid-template-columns: 1fr; } .stat-value { font-size: 20px; } }
+    .chart-container { position: relative; height: 200px; width: 100%; margin: 12px 0; }
+    .chart-fallback { display: flex; align-items: center; justify-content: center; height: 100%; background: var(--surface-alt); border-radius: 12px; color: var(--text-secondary); font-size: 14px; }
+    .upi-box { background: var(--surface-alt); border-radius: 12px; padding: 16px; margin: 12px 0; font-size: 14px; line-height: 1.6; }
+    .settings-list { display: flex; flex-direction: column; gap: 12px; }
+    .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .settings-row:last-child { border-bottom: none; }
+    .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; z-index: 999; }
+    .spinner { width: 40px; height: 40px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* ---------- SCANNER STYLES ---------- */
+    .scanner-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 600; padding: 16px; }
+    .scanner-view-wrap { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; background: #000; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+    #scannerVideo { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .scanner-frame { position: absolute; inset: 12%; border: 3px solid rgba(255,255,255,0.85); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.35); pointer-events: none; }
+    .scanner-frame::before, .scanner-frame::after { content: ''; position: absolute; width: 28px; height: 28px; border-color: var(--primary); border-style: solid; }
+    .scanner-frame::before { top: -3px; left: -3px; border-width: 4px 0 0 4px; border-radius: 12px 0 0 0; }
+    .scanner-frame::after { bottom: -3px; right: -3px; border-width: 0 4px 4px 0; border-radius: 0 0 12px 0; }
+    .scanner-laser { position: absolute; left: 12%; right: 12%; height: 2px; background: linear-gradient(90deg, transparent, var(--primary), transparent); animation: scanline 2s linear infinite; pointer-events: none; }
+    @keyframes scanline { 0% { top: 12%; } 50% { top: 88%; } 100% { top: 12%; } }
+    .scanner-header { width: 100%; max-width: 420px; display: flex; justify-content: space-between; align-items: center; color: #fff; margin-bottom: 12px; padding: 0 4px; }
+    .scanner-header h3 { font-size: 16px; font-weight: 600; }
+    .scanner-close { background: rgba(255,255,255,0.15); color: #fff; border: none; width: 38px; height: 38px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .scanner-hint { color: rgba(255,255,255,0.85); font-size: 13px; text-align: center; margin-top: 14px; max-width: 420px; line-height: 1.5; }
+    .scanner-status { color: var(--primary); font-size: 13px; margin-top: 8px; min-height: 18px; text-align: center; font-weight: 500; }
+    .scan-result-card { background: rgba(16,185,129,0.1); border: 1px solid var(--income); border-radius: 12px; padding: 12px; margin-bottom: 16px; font-size: 13px; color: var(--text); }
+    .scan-result-card strong { color: var(--income); }
+  </style>
+</head>
+<body>
+  <nav class="nav-bar" id="navBar">
+    <button class="nav-item active" data-section="dashboard" aria-label="Dashboard">
+      <svg viewBox="0 0 24 24"><path d="M3 12L12 3l9 9"/><path d="M5 10v10h14V10"/></svg>
+      <span>Dash</span>
+    </button>
+    <button class="nav-item" data-section="transactions" aria-label="Transactions">
+      <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      <span>History</span>
+    </button>
+    <button class="nav-item" data-section="add" aria-label="Add Transaction">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>Add</span>
+    </button>
+    <button class="nav-item" data-section="reports" aria-label="Reports">
+      <svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M6 16V8"/><path d="M10 16V4"/><path d="M14 16v-6"/><path d="M18 16v-3"/></svg>
+      <span>Reports</span>
+    </button>
+    <button class="nav-item" data-section="categories" aria-label="Categories">
+      <svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v14H4z"/><path d="M10 4v4"/></svg>
+      <span>Categories</span>
+    </button>
+    <button class="nav-item" data-section="upi" aria-label="UPI Payments">
+      <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 10l4 2-4 2"/><path d="M4 10h4"/></svg>
+      <span>UPI</span>
+    </button>
+    <button class="nav-item" data-section="settings" aria-label="Backup & Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <div class="app-container" id="appContainer"></div>
+  <div class="toast" id="toast"></div>
+  <div class="loading-overlay hidden" id="loadingOverlay"><div class="spinner"></div></div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      const DB_NAME = 'ExpenseManagerDB';
+      const DB_VERSION = 1;
+      const STORE_TRANSACTIONS = 'transactions';
+      const STORE_CATEGORIES = 'categories';
+      const STORE_SETTINGS = 'settings';
+
+      const DEFAULT_CATEGORIES = [
+        { name: 'Food', type: 'expense' }, { name: 'Transport', type: 'expense' },
+        { name: 'Shopping', type: 'expense' }, { name: 'Education', type: 'expense' },
+        { name: 'Bills', type: 'expense' }, { name: 'Health', type: 'expense' },
+        { name: 'Entertainment', type: 'expense' }, { name: 'Household', type: 'expense' },
+        { name: 'Other', type: 'expense' }, { name: 'Salary', type: 'income' },
+        { name: 'Tuition', type: 'income' }, { name: 'Business', type: 'income' },
+        { name: 'Gift', type: 'income' }, { name: 'Other', type: 'income' }
+      ];
+
+      let db = null;
+      let currentSection = 'dashboard';
+      let transactions = [];
+      let categories = [];
+      let settings = { theme: 'light' };
+      let filters = { search: '', type: 'all', sort: 'newest' };
+      let chartInstance = null;
+
+      let scannerStream = null;
+      let scannerAnimationId = null;
+      let scannerActive = false;
+      let scannedPayee = null;
+
+      // ==================== UTILITIES ====================
+      function getTodayString() {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+      function formatDate(dateStr) {
+        if (!dateStr) return '';
+        const [y, m, d] = dateStr.split('-');
+        return `${d}/${m}/${y}`;
+      }
+      function formatCurrency(amount) {
+        return '₹' + Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      function escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+      }
+      function showToast(message, duration = 2500) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), duration);
+      }
+      function showLoading(show = true) {
+        document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+      }
+
+      // ==================== DATABASE ====================
+      async function openDatabase() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error('IndexedDB not supported.')); return; }
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onerror = (event) => reject(new Error('Failed to open database: ' + (event.target.error?.message || 'Unknown error')));
+          request.onsuccess = (event) => { db = event.target.result; resolve(db); };
+          request.onupgradeneeded = (event) => {
+            const database = event.target.result;
+            if (!database.objectStoreNames.contains(STORE_TRANSACTIONS)) {
+              const txStore = database.createObjectStore(STORE_TRANSACTIONS, { keyPath: 'id' });
+              txStore.createIndex('date', 'date', { unique: false });
+              txStore.createIndex('type', 'type', { unique: false });
+              txStore.createIndex('category', 'category', { unique: false });
+            }
+            if (!database.objectStoreNames.contains(STORE_CATEGORIES)) {
+              const catStore = database.createObjectStore(STORE_CATEGORIES, { keyPath: 'id', autoIncrement: true });
+              catStore.createIndex('type', 'type', { unique: false });
+            }
+            if (!database.objectStoreNames.contains(STORE_SETTINGS)) {
+              database.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
+            }
+          };
+        });
+      }
+
+      async function initializeDatabase() {
+        try {
+          await openDatabase();
+          await ensureDefaultCategories();
+          await loadSettings();
+          await loadTransactions();
+          await loadCategories();
+          await requestPersistentStorage();
+        } catch (err) {
+          console.error('DB init error:', err);
+          showToast('Storage unavailable: ' + err.message, 5000);
+        }
+      }
+
+      async function requestPersistentStorage() {
+        if (navigator.storage && navigator.storage.persist) {
+          try { await navigator.storage.persist(); } catch (e) { /* ignore */ }
+        }
+      }
+
+      async function ensureDefaultCategories() {
+        const existing = await dbGetAll(STORE_CATEGORIES);
+        if (existing.length === 0) {
+          const tx = db.transaction(STORE_CATEGORIES, 'readwrite');
+          const store = tx.objectStore(STORE_CATEGORIES);
+          for (const cat of DEFAULT_CATEGORIES) store.add({ name: cat.name, type: cat.type });
+          await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+        }
+      }
+
+      function dbGetAll(storeName) {
+        return new Promise((resolve, reject) => {
+          if (!db) { reject(new Error('DB not open')); return; }
+          const tx = db.transaction(storeName, 'readonly');
+          const request = tx.objectStore(storeName).getAll();
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error);
+        });
+      }
+      function dbGet(storeName, key) {
+        return new Promise((resolve, reject) => {
+          if (!db) { reject(new Error('DB not open')); return; }
+          const tx = db.transaction(storeName, 'readonly');
+          const request = tx.objectStore(storeName).get(key);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+      function dbPut(storeName, item) {
+        return new Promise((resolve, reject) => {
+          if (!db) { reject(new Error('DB not open')); return; }
+          const tx = db.transaction(storeName, 'readwrite');
+          const request = tx.objectStore(storeName).put(item);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+      function dbDelete(storeName, key) {
+        return new Promise((resolve, reject) => {
+          if (!db) { reject(new Error('DB not open')); return; }
+          const tx = db.transaction(storeName, 'readwrite');
+          const request = tx.objectStore(storeName).delete(key);
+          request.onsuccess = () => resolve();
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      async function loadTransactions() {
+        try {
+          transactions = await dbGetAll(STORE_TRANSACTIONS);
+          transactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        } catch (err) { console.error(err); transactions = []; }
+      }
+      async function loadCategories() {
+        try { categories = await dbGetAll(STORE_CATEGORIES); } catch (err) { console.error(err); categories = []; }
+      }
+      async function loadSettings() {
+        try {
+          const saved = await dbGet(STORE_SETTINGS, 'theme');
+          if (saved) { settings.theme = saved.value; document.body.classList.toggle('dark', settings.theme === 'dark'); }
+        } catch (err) { console.error(err); }
+      }
+      async function saveSetting(key, value) {
+        try { await dbPut(STORE_SETTINGS, { key, value }); settings[key] = value; } catch (err) { console.error(err); }
+      }
+
+      // ==================== CALCULATIONS ====================
+      function calculateTotals(txList) {
+        let income = 0, expense = 0;
+        for (const t of txList) {
+          const amt = Number(t.amount) || 0;
+          if (t.type === 'income') income += amt; else expense += amt;
+        }
+        return { income, expense, balance: income - expense };
+      }
+      function getTodayExpenses(txList) {
+        const today = getTodayString();
+        return txList.filter(t => t.type === 'expense' && t.date === today).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      }
+      function getMonthExpenses(txList) {
+        const now = new Date();
+        const prefix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        return txList.filter(t => t.type === 'expense' && t.date && t.date.startsWith(prefix)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      }
+
+      // ==================== QR PARSING ====================
+      function parseUPIQR(rawText) {
+        if (!rawText || typeof rawText !== 'string') return null;
+        let text = rawText.trim();
+        const idx = text.toLowerCase().indexOf('upi://');
+        if (idx === -1) return null;
+        text = text.slice(idx);
+        try {
+          const qIndex = text.indexOf('?');
+          if (qIndex === -1) return null;
+          const query = text.slice(qIndex + 1);
+          const params = new URLSearchParams(query);
+          const pa = params.get('pa');
+          const pn = params.get('pn');
+          if (!pa) return null;
+          if (!/^[\w.\-]+@[\w.\-]+$/.test(pa)) return null;
+          return {
+            upiId: pa,
+            name: pn ? decodeURIComponent(pn.replace(/\+/g, ' ')) : '',
+            amount: params.get('am') || '',
+            note: params.get('tn') || ''
+          };
+        } catch (e) { return null; }
+      }
+
+      // ==================== SCANNER ====================
+      async function getQRDecoder() {
+        if ('BarcodeDetector' in window) {
+          try {
+            const formats = await BarcodeDetector.getSupportedFormats();
+            if (formats.includes('qr_code')) {
+              const detector = new BarcodeDetector({ formats: ['qr_code'] });
+              return { type: 'native', detect: async (source) => {
+                const codes = await detector.detect(source);
+                return codes.length ? codes[0].rawValue : null;
+              }};
+            }
+          } catch (e) { /* fall through */ }
+        }
+        if (!window.jsQR) {
+          await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js');
+        }
+        if (window.jsQR) {
+          return { type: 'jsqr', detect: async (videoEl) => {
+            return new Promise((resolve) => {
+              const canvas = document.createElement('canvas');
+              canvas.width = videoEl.videoWidth;
+              canvas.height = videoEl.videoHeight;
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              ctx.drawImage(videoEl, 0, 0);
+              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const result = window.jsQR(imageData.data, imageData.width, imageData.height);
+              resolve(result ? result.data : null);
+            });
+          }};
+        }
+        return null;
+      }
+
+      function loadScript(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src; s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('Failed to load script: ' + src));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function openScannerModal() {
+        const modal = document.createElement('div');
+        modal.className = 'scanner-modal';
+        modal.id = 'scannerModal';
+        modal.innerHTML = `
+          <div class="scanner-header">
+            <h3>Scan UPI QR Code</h3>
+            <button class="scanner-close" id="scannerClose" aria-label="Close">&times;</button>
+          </div>
+          <div class="scanner-view-wrap">
+            <video id="scannerVideo" autoplay playsinline muted></video>
+            <div class="scanner-frame"></div>
+            <div class="scanner-laser"></div>
+          </div>
+          <div class="scanner-status" id="scannerStatus">Starting camera…</div>
+          <div class="scanner-hint">
+            Point your camera at a UPI QR code (PhonePe, Google Pay, Paytm, etc.). The payee details will be filled automatically. You only need to enter the amount and a note.
+          </div>
+        `;
+        document.body.appendChild(modal);
+        const video = document.getElementById('scannerVideo');
+        const statusEl = document.getElementById('scannerStatus');
+        modal.querySelector('#scannerClose').addEventListener('click', closeScannerModal);
+
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Camera API not supported on this browser.');
+          }
+          scannerStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          video.srcObject = scannerStream;
+          await video.play();
+          scannerActive = true;
+
+          const decoder = await getQRDecoder();
+          if (!decoder) {
+            statusEl.textContent = 'QR scanner unavailable. Please use manual entry.';
+            showToast('QR scanning not supported here');
+            return;
+          }
+          statusEl.textContent = 'Scanning… Hold steady over the QR code';
+
+          const scanLoop = async () => {
+            if (!scannerActive) return;
+            try {
+              const raw = await decoder.detect(video);
+              if (raw) {
+                const parsed = parseUPIQR(raw);
+                if (parsed) {
+                  scannerActive = false;
+                  closeScannerModal();
+                  handleScannedPayee(parsed);
+                  return;
+                } else {
+                  statusEl.textContent = 'QR found, but not a valid UPI payment code. Keep scanning…';
+                }
+              }
+            } catch (e) { /* ignore transient errors */ }
+            scannerAnimationId = requestAnimationFrame(scanLoop);
+          };
+          scanLoop();
+        } catch (err) {
+          console.error('Camera error:', err);
+          statusEl.textContent = 'Camera error: ' + (err.message || 'Permission denied');
+          const fallback = document.createElement('button');
+          fallback.className = 'btn btn-secondary';
+          fallback.style.marginTop = '12px';
+          fallback.textContent = 'Enter details manually';
+          fallback.addEventListener('click', () => { closeScannerModal(); });
+          modal.appendChild(fallback);
+        }
+      }
+
+      function closeScannerModal() {
+        scannerActive = false;
+        if (scannerAnimationId) { cancelAnimationFrame(scannerAnimationId); scannerAnimationId = null; }
+        if (scannerStream) {
+          scannerStream.getTracks().forEach(t => t.stop());
+          scannerStream = null;
+        }
+        const modal = document.getElementById('scannerModal');
+        if (modal) modal.remove();
+      }
+
+      function handleScannedPayee(payee) {
+        scannedPayee = payee;
+        switchSection('upi');
+        setTimeout(() => {
+          const nameEl = document.getElementById('upiName');
+          const idEl = document.getElementById('upiId');
+          const noteEl = document.getElementById('upiNote');
+          const amtEl = document.getElementById('upiAmount');
+          if (nameEl && payee.name) nameEl.value = payee.name;
+          if (idEl) idEl.value = payee.upiId;
+          if (amtEl && payee.amount) amtEl.value = payee.amount;
+          if (noteEl && payee.note) noteEl.value = payee.note;
+          const form = document.getElementById('upiForm');
+          if (form) {
+            let badge = document.getElementById('scannedBadge');
+            if (!badge) {
+              badge = document.createElement('div');
+              badge.id = 'scannedBadge';
+              badge.className = 'scan-result-card';
+              form.parentNode.insertBefore(badge, form);
+            }
+            badge.innerHTML = `<strong>✓ QR scanned</strong> — Payee <strong>${escapeHtml(payee.name || 'Unknown')}</strong> (${escapeHtml(payee.upiId)}) filled. ` +
+              (payee.amount ? `Amount from QR: <strong>${escapeHtml(payee.amount)}</strong>. ` : '') +
+              `Now enter the amount and remark (if needed), then tap “Open UPI App”.`;
+          }
+          showToast('QR scanned — payee details filled');
+          if (amtEl) amtEl.focus();
+        }, 120);
+      }
+
+      // ==================== RENDERING ====================
+      function renderApp() {
+        const container = document.getElementById('appContainer');
+        switch (currentSection) {
+          case 'dashboard': renderDashboard(container); break;
+          case 'transactions': renderTransactions(container); break;
+          case 'add': renderAddTransaction(container); break;
+          case 'reports': renderReports(container); break;
+          case 'categories': renderCategories(container); break;
+          case 'upi': renderUPI(container); break;
+          case 'settings': renderSettings(container); break;
+        }
+      }
+
+      function renderDashboard(container) {
+        const totals = calculateTotals(transactions);
+        const todayExp = getTodayExpenses(transactions);
+        const monthExp = getMonthExpenses(transactions);
+        const recent = transactions.slice(0, 10);
+        container.innerHTML = `
+          <div class="dashboard-grid">
+            <div class="stat-card"><div class="stat-label">Total Balance</div><div class="stat-value balance">${formatCurrency(totals.balance)}</div></div>
+            <div class="stat-card"><div class="stat-label">Total Income</div><div class="stat-value income">${formatCurrency(totals.income)}</div></div>
+            <div class="stat-card"><div class="stat-label">Total Expenses</div><div class="stat-value expense">${formatCurrency(totals.expense)}</div></div>
+            <div class="stat-card"><div class="stat-label">Today's Expenses</div><div class="stat-value expense">${formatCurrency(todayExp)}</div></div>
+            <div class="stat-card"><div class="stat-label">This Month</div><div class="stat-value expense">${formatCurrency(monthExp)}</div></div>
+          </div>
+          <div class="section-header">
+            <h2>Recent Transactions</h2>
+            <button class="btn btn-sm" id="quickAddBtn">+ Add</button>
+          </div>
+          ${recent.length === 0 ? `
+            <div class="empty-state">
+              <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+              <p>No transactions yet.</p>
+              <p style="font-size:13px;">Tap "+ Add" to record your first expense or income.</p>
+            </div>` : `<ul class="transaction-list">${recent.map(t => renderTransactionItem(t)).join('')}</ul>`}
+        `;
+        document.getElementById('quickAddBtn')?.addEventListener('click', () => switchSection('add'));
+      }
+
+      function renderTransactionItem(t) {
+        const isIncome = t.type === 'income';
+        return `
+          <li class="transaction-item" data-id="${t.id}">
+            <div class="transaction-info">
+              <div class="transaction-desc">${escapeHtml(t.description || 'No description')}</div>
+              <div class="transaction-meta">
+                <span>${formatDate(t.date)}</span>
+                <span>${escapeHtml(t.category || '')}</span>
+                <span>${escapeHtml(t.paymentMethod || '')}</span>
+              </div>
+            </div>
+            <div class="transaction-amount ${isIncome ? 'income' : 'expense'}">
+              ${isIncome ? '+' : '-'}${formatCurrency(Math.abs(t.amount))}
+            </div>
+            <div class="transaction-actions">
+              <button class="icon-btn edit-tx" data-id="${t.id}" title="Edit">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button class="icon-btn delete-tx" data-id="${t.id}" title="Delete">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </li>`;
+      }
+
+      function renderTransactions(container) {
+        const filtered = filterAndSort(transactions);
+        container.innerHTML = `
+          <div class="section-header"><h2>Transaction History</h2><span style="font-size:13px;color:var(--text-secondary);">${filtered.length} records</span></div>
+          <div class="filter-bar">
+            <input type="text" id="searchInput" placeholder="Search description, category..." value="${escapeHtml(filters.search)}">
+            <select id="typeFilter">
+              <option value="all" ${filters.type === 'all' ? 'selected' : ''}>All</option>
+              <option value="income" ${filters.type === 'income' ? 'selected' : ''}>Income</option>
+              <option value="expense" ${filters.type === 'expense' ? 'selected' : ''}>Expense</option>
+            </select>
+            <select id="sortFilter">
+              <option value="newest" ${filters.sort === 'newest' ? 'selected' : ''}>Newest</option>
+              <option value="oldest" ${filters.sort === 'oldest' ? 'selected' : ''}>Oldest</option>
+            </select>
+          </div>
+          ${filtered.length === 0 ? `<div class="empty-state"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><p>No transactions match your filters.</p></div>` : `<ul class="transaction-list">${filtered.map(t => renderTransactionItem(t)).join('')}</ul>`}
+        `;
+        document.getElementById('searchInput')?.addEventListener('input', (e) => { filters.search = e.target.value; renderApp(); });
+        document.getElementById('typeFilter')?.addEventListener('change', (e) => { filters.type = e.target.value; renderApp(); });
+        document.getElementById('sortFilter')?.addEventListener('change', (e) => { filters.sort = e.target.value; renderApp(); });
+        container.querySelectorAll('.edit-tx').forEach(btn => btn.addEventListener('click', () => {
+          const tx = transactions.find(t => t.id === btn.dataset.id); if (tx) renderEditModal(tx);
+        }));
+        container.querySelectorAll('.delete-tx').forEach(btn => btn.addEventListener('click', async () => {
+          if (!confirm('Delete this transaction? This cannot be undone.')) return;
+          try { await dbDelete(STORE_TRANSACTIONS, btn.dataset.id); await loadTransactions(); renderApp(); showToast('Transaction deleted'); }
+          catch (err) { showToast('Delete failed: ' + err.message); }
+        }));
+      }
+
+      function filterAndSort(list) {
+        let result = [...list];
+        if (filters.search) {
+          const s = filters.search.toLowerCase();
+          result = result.filter(t => (t.description && t.description.toLowerCase().includes(s)) || (t.category && t.category.toLowerCase().includes(s)));
+        }
+        if (filters.type !== 'all') result = result.filter(t => t.type === filters.type);
+        result.sort((a, b) => {
+          const da = a.date || '', db2 = b.date || '';
+          return filters.sort === 'oldest' ? da.localeCompare(db2) : db2.localeCompare(da);
+        });
+        return result;
+      }
+
+      function renderAddTransaction(container) {
+        container.innerHTML = `
+          <div class="section-header"><h2>Add Transaction</h2></div>
+          <form id="addTxForm" class="card">
+            <div class="form-group">
+              <label>Type</label>
+              <div class="radio-group">
+                <label class="radio-option selected-expense" id="radioExpense"><input type="radio" name="type" value="expense" checked> Expense</label>
+                <label class="radio-option" id="radioIncome"><input type="radio" name="type" value="income"> Income</label>
+              </div>
+            </div>
+            <div class="form-group"><label for="txAmount">Amount (₹)</label><input type="number" id="txAmount" step="0.01" min="0.01" required placeholder="0.00"></div>
+            <div class="form-group"><label for="txCategory">Category</label><select id="txCategory" required></select></div>
+            <div class="form-group"><label for="txDescription">Description</label><input type="text" id="txDescription" placeholder="e.g. Lunch at cafe"></div>
+            <div class="form-group"><label for="txDate">Date</label><input type="date" id="txDate" value="${getTodayString()}" required></div>
+            <div class="form-group"><label for="txPayment">Payment Method</label>
+              <select id="txPayment">
+                <option value="cash">Cash</option><option value="card">Card</option>
+                <option value="upi">UPI</option><option value="netbanking">Net Banking</option><option value="other">Other</option>
+              </select>
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Save Transaction</button>
+          </form>
+        `;
+        const typeRadios = document.querySelectorAll('input[name="type"]');
+        const categorySelect = document.getElementById('txCategory');
+        function updateCategories() {
+          const selectedType = document.querySelector('input[name="type"]:checked').value;
+          const filtered = categories.filter(c => c.type === selectedType);
+          categorySelect.innerHTML = filtered.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+          if (filtered.length === 0) categorySelect.innerHTML = '<option value="">No categories</option>';
+          document.getElementById('radioExpense').className = 'radio-option' + (selectedType === 'expense' ? ' selected-expense' : '');
+          document.getElementById('radioIncome').className = 'radio-option' + (selectedType === 'income' ? ' selected-income' : '');
+        }
+        typeRadios.forEach(r => r.addEventListener('change', updateCategories));
+        updateCategories();
+        document.getElementById('addTxForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const type = document.querySelector('input[name="type"]:checked').value;
+          const amount = parseFloat(document.getElementById('txAmount').value);
+          const category = categorySelect.value;
+          const description = document.getElementById('txDescription').value.trim();
+          const date = document.getElementById('txDate').value;
+          const paymentMethod = document.getElementById('txPayment').value;
+          if (!amount || amount <= 0 || isNaN(amount)) { showToast('Please enter a valid positive amount'); return; }
+          if (!date) { showToast('Please select a date'); return; }
+          if (!category) { showToast('Please select a category'); return; }
+          const now = new Date().toISOString();
+          const tx = { id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5), type, amount: Math.round(amount * 100) / 100, category, description, date, paymentMethod, status: 'completed', createdAt: now, updatedAt: now };
+          try { await dbPut(STORE_TRANSACTIONS, tx); await loadTransactions(); showToast('Transaction saved'); switchSection('dashboard'); }
+          catch (err) { showToast('Save failed: ' + err.message); }
+        });
+      }
+
+      function renderEditModal(tx) {
+        const modal = document.createElement('div');
+        modal.className = 'loading-overlay';
+        modal.style.background = 'rgba(0,0,0,0.5)'; modal.style.zIndex = '500';
+        modal.innerHTML = `
+          <div class="card" style="max-width:420px;width:90%;max-height:90vh;overflow-y:auto;">
+            <div class="section-header"><h2>Edit Transaction</h2><button class="icon-btn" id="closeModal">&times;</button></div>
+            <form id="editTxForm">
+              <div class="form-group"><label>Type</label>
+                <div class="radio-group">
+                  <label class="radio-option ${tx.type === 'expense' ? 'selected-expense' : ''}"><input type="radio" name="editType" value="expense" ${tx.type === 'expense' ? 'checked' : ''}> Expense</label>
+                  <label class="radio-option ${tx.type === 'income' ? 'selected-income' : ''}"><input type="radio" name="editType" value="income" ${tx.type === 'income' ? 'checked' : ''}> Income</label>
+                </div>
+              </div>
+              <div class="form-group"><label>Amount</label><input type="number" id="editAmount" step="0.01" min="0.01" value="${tx.amount}" required></div>
+              <div class="form-group"><label>Category</label><select id="editCategory"></select></div>
+              <div class="form-group"><label>Description</label><input type="text" id="editDescription" value="${escapeHtml(tx.description || '')}"></div>
+              <div class="form-group"><label>Date</label><input type="date" id="editDate" value="${tx.date || getTodayString()}" required></div>
+              <div class="form-group"><label>Payment Method</label>
+                <select id="editPayment">${['cash','card','upi','netbanking','other'].map(m => `<option value="${m}" ${tx.paymentMethod === m ? 'selected' : ''}>${m.charAt(0).toUpperCase() + m.slice(1)}</option>`).join('')}</select>
+              </div>
+              <div style="display:flex;gap:8px;"><button type="submit" class="btn" style="flex:1;">Save</button><button type="button" class="btn btn-secondary" id="cancelEdit" style="flex:1;">Cancel</button></div>
+            </form>
+          </div>`;
+        document.body.appendChild(modal);
+        const typeRadios = modal.querySelectorAll('input[name="editType"]');
+        const catSelect = modal.querySelector('#editCategory');
+        function updateEditCategories() {
+          const t = modal.querySelector('input[name="editType"]:checked').value;
+          const filtered = categories.filter(c => c.type === t);
+          catSelect.innerHTML = filtered.map(c => `<option value="${escapeHtml(c.name)}" ${c.name === tx.category ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+        }
+        typeRadios.forEach(r => r.addEventListener('change', updateEditCategories));
+        updateEditCategories();
+        modal.querySelector('#closeModal').addEventListener('click', () => modal.remove());
+        modal.querySelector('#cancelEdit').addEventListener('click', () => modal.remove());
+        modal.querySelector('#editTxForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const newType = modal.querySelector('input[name="editType"]:checked').value;
+          const newAmount = parseFloat(modal.querySelector('#editAmount').value);
+          const newCategory = catSelect.value;
+          const newDesc = modal.querySelector('#editDescription').value.trim();
+          const newDate = modal.querySelector('#editDate').value;
+          const newPayment = modal.querySelector('#editPayment').value;
+          if (!newAmount || newAmount <= 0) { showToast('Invalid amount'); return; }
+          const updated = { ...tx, type: newType, amount: Math.round(newAmount * 100) / 100, category: newCategory, description: newDesc, date: newDate, paymentMethod: newPayment, updatedAt: new Date().toISOString() };
+          try { await dbPut(STORE_TRANSACTIONS, updated); await loadTransactions(); modal.remove(); renderApp(); showToast('Transaction updated'); }
+          catch (err) { showToast('Update failed: ' + err.message); }
+        });
+      }
+
+      function renderReports(container) {
+        const now = new Date();
+        const today = getTodayString();
+        const weekStart = new Date(now); weekStart.setDate(now.getDate() - now.getDay());
+        const weekStartStr = weekStart.toISOString().slice(0, 10);
+        const monthPrefix = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        const yearPrefix = now.getFullYear().toString();
+        const daily = transactions.filter(t => t.date === today);
+        const weekly = transactions.filter(t => t.date >= weekStartStr && t.date <= today);
+        const monthly = transactions.filter(t => t.date && t.date.startsWith(monthPrefix));
+        const yearly = transactions.filter(t => t.date && t.date.startsWith(yearPrefix));
+        const dailyTotals = calculateTotals(daily);
+        const weeklyTotals = calculateTotals(weekly);
+        const monthlyTotals = calculateTotals(monthly);
+        const yearlyTotals = calculateTotals(yearly);
+        const expenseByCategory = {};
+        monthly.filter(t => t.type === 'expense').forEach(t => {
+          expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + Number(t.amount);
+        });
+        container.innerHTML = `
+          <div class="section-header"><h2>Reports & Analytics</h2></div>
+          <div class="card"><h3 style="margin-bottom:8px;">Daily (${formatDate(today)})</h3>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;">
+              <span>Income: <strong style="color:var(--income);">${formatCurrency(dailyTotals.income)}</strong></span>
+              <span>Expense: <strong style="color:var(--expense);">${formatCurrency(dailyTotals.expense)}</strong></span>
+              <span>Net: <strong>${formatCurrency(dailyTotals.balance)}</strong></span>
+            </div>
+          </div>
+          <div class="card"><h3 style="margin-bottom:8px;">This Week</h3>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;">
+              <span>Income: <strong style="color:var(--income);">${formatCurrency(weeklyTotals.income)}</strong></span>
+              <span>Expense: <strong style="color:var(--expense);">${formatCurrency(weeklyTotals.expense)}</strong></span>
+              <span>Net: <strong>${formatCurrency(weeklyTotals.balance)}</strong></span>
+            </div>
+          </div>
+          <div class="card"><h3 style="margin-bottom:8px;">This Month</h3>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;">
+              <span>Income: <strong style="color:var(--income);">${formatCurrency(monthlyTotals.income)}</strong></span>
+              <span>Expense: <strong style="color:var(--expense);">${formatCurrency(monthlyTotals.expense)}</strong></span>
+              <span>Net: <strong>${formatCurrency(monthlyTotals.balance)}</strong></span>
+            </div>
+          </div>
+          <div class="card"><h3 style="margin-bottom:8px;">This Year</h3>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;">
+              <span>Income: <strong style="color:var(--income);">${formatCurrency(yearlyTotals.income)}</strong></span>
+              <span>Expense: <strong style="color:var(--expense);">${formatCurrency(yearlyTotals.expense)}</strong></span>
+              <span>Net: <strong>${formatCurrency(yearlyTotals.balance)}</strong></span>
+            </div>
+          </div>
+          <div class="card"><h3 style="margin-bottom:8px;">Expense Breakdown (This Month)</h3>
+            ${Object.keys(expenseByCategory).length === 0 ? '<div class="empty-state">No expenses this month.</div>' :
+              `<div>${Object.entries(expenseByCategory).sort((a,b) => b[1] - a[1]).map(([cat, amt]) => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);"><span>${escapeHtml(cat)}</span><strong>${formatCurrency(amt)}</strong></div>`).join('')}</div>`}
+          </div>
+          <div class="card"><h3 style="margin-bottom:8px;">Monthly Trend (Income vs Expense)</h3>
+            <div class="chart-container"><canvas id="trendChart"></canvas></div>
+            <div id="chartFallback" class="chart-fallback hidden">Chart library not loaded. Data available above.</div>
+          </div>
+        `;
+        setTimeout(() => {
+          const canvas = document.getElementById('trendChart');
+          const fallback = document.getElementById('chartFallback');
+          if (window.Chart && canvas) {
+            try { renderTrendChart(canvas); }
+            catch (e) { fallback.classList.remove('hidden'); canvas.classList.add('hidden'); }
+          } else { fallback.classList.remove('hidden'); canvas.classList.add('hidden'); }
+        }, 300);
+      }
+
+      function renderTrendChart(canvas) {
+        const now = new Date();
+        const months = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+        }
+        const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const labels = months.map(m => { const [y, mo] = m.split('-'); return names[parseInt(mo) - 1] + ' ' + y.slice(2); });
+        const incomeData = months.map(m => transactions.filter(t => t.type === 'income' && t.date && t.date.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0));
+        const expenseData = months.map(m => transactions.filter(t => t.type === 'expense' && t.date && t.date.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0));
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(canvas, {
+          type: 'bar',
+          data: { labels, datasets: [
+            { label: 'Income', data: incomeData, backgroundColor: '#10b981' },
+            { label: 'Expense', data: expenseData, backgroundColor: '#ef4444' }
+          ]},
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+
+      function renderCategories(container) {
+        const expenseCats = categories.filter(c => c.type === 'expense');
+        const incomeCats = categories.filter(c => c.type === 'income');
+        container.innerHTML = `
+          <div class="section-header"><h2>Categories</h2></div>
+          <div class="card"><h3>Add Custom Category</h3>
+            <form id="addCategoryForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <input type="text" id="newCatName" placeholder="Category name" required style="flex:1;min-width:120px;">
+              <select id="newCatType" style="width:auto;"><option value="expense">Expense</option><option value="income">Income</option></select>
+              <button type="submit" class="btn">Add</button>
+            </form>
+          </div>
+          <div class="card"><h3>Expense Categories</h3>
+            ${expenseCats.length === 0 ? '<p>No expense categories.</p>' : `<ul style="list-style:none;">${expenseCats.map(c => `<li style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);"><span>${escapeHtml(c.name)}</span><button class="icon-btn delete-cat" data-id="${c.id}" data-name="${escapeHtml(c.name)}" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button></li>`).join('')}</ul>`}
+          </div>
+          <div class="card"><h3>Income Categories</h3>
+            ${incomeCats.length === 0 ? '<p>No income categories.</p>' : `<ul style="list-style:none;">${incomeCats.map(c => `<li style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);"><span>${escapeHtml(c.name)}</span><button class="icon-btn delete-cat" data-id="${c.id}" data-name="${escapeHtml(c.name)}" title="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button></li>`).join('')}</ul>`}
+          </div>
+        `;
+        document.getElementById('addCategoryForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = document.getElementById('newCatName').value.trim();
+          const type = document.getElementById('newCatType').value;
+          if (!name) { showToast('Enter a category name'); return; }
+          if (categories.some(c => c.name.toLowerCase() === name.toLowerCase() && c.type === type)) { showToast('Category already exists'); return; }
+          try { await dbPut(STORE_CATEGORIES, { name, type }); await loadCategories(); renderApp(); showToast('Category added'); }
+          catch (err) { showToast('Add failed: ' + err.message); }
+        });
+        container.querySelectorAll('.delete-cat').forEach(btn => btn.addEventListener('click', async () => {
+          const id = btn.dataset.id, name = btn.dataset.name;
+          const used = transactions.some(t => t.category === name);
+          if (used) { if (!confirm(`Category "${name}" is used in existing transactions. Continue?`)) return; }
+          else { if (!confirm(`Delete category "${name}"?`)) return; }
+          try { await dbDelete(STORE_CATEGORIES, parseInt(id)); await loadCategories(); renderApp(); showToast('Category deleted'); }
+          catch (err) { showToast('Delete failed: ' + err.message); }
+        }));
+      }
+
+      // ==================== UPI SECTION ====================
+      function renderUPI(container) {
+        container.innerHTML = `
+          <div class="section-header"><h2>UPI Payments</h2></div>
+          <div class="card">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+              <button class="btn" id="scanQrBtn" style="flex:1;min-width:160px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+                Scan UPI QR Code
+              </button>
+            </div>
+            <form id="upiForm" novalidate>
+              <div class="form-group"><label for="upiName">Recipient Name</label><input type="text" id="upiName" required placeholder="e.g. John Doe"></div>
+              <div class="form-group"><label for="upiId">Recipient UPI ID</label><input type="text" id="upiId" required placeholder="e.g. john@okhdfcbank"></div>
+              <div class="form-group"><label for="upiAmount">Amount (₹)</label><input type="number" id="upiAmount" step="0.01" min="0.01" required placeholder="0.00"></div>
+              <div class="form-group"><label for="upiNote">Payment Note (Remark)</label><input type="text" id="upiNote" placeholder="e.g. Dinner share"></div>
+              <button type="submit" class="btn" style="width:100%;">Open UPI App</button>
+            </form>
+
+            <div id="upiUriBox" class="hidden" style="margin-top:14px;">
+              <div class="upi-box" style="word-break:break-all;font-size:12px;">
+                <strong>Generated UPI URI:</strong><br>
+                <code id="upiUriText" style="display:block;margin-top:6px;background:var(--surface);padding:8px;border-radius:8px;border:1px solid var(--border);font-size:11px;"></code>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary" id="copyUriBtn" style="flex:1;min-width:120px;">Copy URI</button>
+                <button type="button" class="btn btn-secondary" id="manualOpenBtn" style="flex:1;min-width:120px;">Open via link</button>
+              </div>
+              <p id="upiFeedback" style="font-size:13px;color:var(--text-secondary);margin-top:10px;"></p>
+            </div>
+
+            <div class="upi-box" style="margin-top:16px;">
+              <strong>How it works:</strong> Use <strong>Scan UPI QR Code</strong> to capture the payee's UPI ID and name from a QR code. Then simply enter the <strong>amount</strong> and an optional <strong>remark</strong>, and tap <strong>Open UPI App</strong>. Your device will show installed UPI apps (Google Pay, PhonePe, Paytm, etc.). This app does not process payments, request PIN/OTP, or verify completion.
+            </div>
+          </div>
+          <div class="card"><h3>Confirm Payment (User-Reported)</h3>
+            <p style="font-size:14px;color:var(--text-secondary);margin:8px 0;">If you completed a UPI payment, you can record it here. This is user-reported and not independently verified.</p>
+            <button class="btn btn-secondary" id="recordUpiExpenseBtn" style="width:100%;">Record as Expense</button>
+          </div>
+        `;
+
+        document.getElementById('scanQrBtn').addEventListener('click', openScannerModal);
+
+        document.getElementById('upiForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('upiName').value.trim();
+          const upiId = document.getElementById('upiId').value.trim();
+          const amount = parseFloat(document.getElementById('upiAmount').value);
+          const note = document.getElementById('upiNote').value.trim();
+
+          if (!name || !upiId || !amount || amount <= 0) {
+            showToast('Please fill all required fields with valid values');
+            return;
+          }
+          if (!/^[\w.\-]+@[\w.\-]+$/.test(upiId)) {
+            showToast('Invalid UPI ID format (e.g. name@bank)');
+            return;
+          }
+
+          const uri = buildUPIUri({ upiId, name, amount, note });
+          showUPIUri(uri);
+          launchUPI(uri);
+        });
+
+        document.getElementById('recordUpiExpenseBtn').addEventListener('click', () => {
+          switchSection('add');
+          setTimeout(() => { const ps = document.getElementById('txPayment'); if (ps) ps.value = 'upi'; }, 100);
+        });
+
+        if (scannedPayee) {
+          const nameEl = document.getElementById('upiName');
+          const idEl = document.getElementById('upiId');
+          const noteEl = document.getElementById('upiNote');
+          const amtEl = document.getElementById('upiAmount');
+          if (nameEl && scannedPayee.name) nameEl.value = scannedPayee.name;
+          if (idEl) idEl.value = scannedPayee.upiId;
+          if (amtEl && scannedPayee.amount) amtEl.value = scannedPayee.amount;
+          if (noteEl && scannedPayee.note) noteEl.value = scannedPayee.note;
+          const form = document.getElementById('upiForm');
+          let badge = document.getElementById('scannedBadge');
+          if (!badge) {
+            badge = document.createElement('div');
+            badge.id = 'scannedBadge';
+            badge.className = 'scan-result-card';
+            form.parentNode.insertBefore(badge, form);
+          }
+          badge.innerHTML = `<strong>✓ QR scanned</strong> — Payee <strong>${escapeHtml(scannedPayee.name || 'Unknown')}</strong> (${escapeHtml(scannedPayee.upiId)}) filled. ` +
+            (scannedPayee.amount ? `Amount from QR: <strong>${escapeHtml(scannedPayee.amount)}</strong>. ` : '') +
+            `Now enter the amount and remark (if needed), then tap “Open UPI App”.`;
+        }
+      }
+
+      function buildUPIUri({ upiId, name, amount, note }) {
+        const parts = [
+          'pa=' + encodeURIComponent(upiId),
+          'pn=' + encodeURIComponent(name),
+          'am=' + encodeURIComponent(Number(amount).toFixed(2)),
+          'cu=INR'
+        ];
+        if (note) parts.push('tn=' + encodeURIComponent(note));
+        return 'upi://pay?' + parts.join('&');
+      }
+
+      function showUPIUri(uri) {
+        const box = document.getElementById('upiUriBox');
+        const txt = document.getElementById('upiUriText');
+        const fb = document.getElementById('upiFeedback');
+        if (!box || !txt) return;
+        box.classList.remove('hidden');
+        txt.textContent = uri;
+        fb.textContent = '';
+
+        const copyBtn = document.getElementById('copyUriBtn');
+        copyBtn.onclick = async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(uri);
+              fb.textContent = 'URI copied to clipboard.';
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = uri; ta.style.position = 'fixed'; ta.style.opacity = '0';
+              document.body.appendChild(ta); ta.select();
+              document.execCommand('copy'); document.body.removeChild(ta);
+              fb.textContent = 'URI copied to clipboard.';
+            }
+          } catch (e) {
+            fb.textContent = 'Copy failed. Long-press the URI above to select and copy manually.';
+          }
+        };
+
+        const openBtn = document.getElementById('manualOpenBtn');
+        openBtn.onclick = () => launchUPI(uri);
+      }
+
+      function launchUPI(uri) {
+        const fb = document.getElementById('upiFeedback');
+
+        try {
+          const a = document.createElement('a');
+          a.href = uri;
+          a.rel = 'noopener';
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        } catch (e) { console.warn('Anchor click failed:', e); }
+
+        const isAndroid = /Android/i.test(navigator.userAgent);
+        setTimeout(() => {
+          if (!document.hidden && isAndroid) {
+            const intentUri = 'intent://' + uri.replace(/^upi:\/\//, '') +
+              '#Intent;scheme=upi;action=android.intent.action.VIEW;end';
+            try {
+              const a2 = document.createElement('a');
+              a2.href = intentUri;
+              a2.rel = 'noopener';
+              a2.style.display = 'none';
+              document.body.appendChild(a2);
+              a2.click();
+              document.body.removeChild(a2);
+            } catch (e) { /* ignore */ }
+          }
+        }, 800);
+
+        if (fb) {
+          fb.textContent = 'Attempted to open UPI app. If nothing happened: ' +
+            '(a) install a UPI app (GPay / PhonePe / Paytm), or ' +
+            '(b) tap “Copy URI” and paste it into a UPI app, or ' +
+            '(c) tap “Open via link”.';
+        }
+        showToast('Opening UPI app…');
+      }
+
+      function renderSettings(container) {
+        const isDark = document.body.classList.contains('dark');
+        container.innerHTML = `
+          <div class="section-header"><h2>Backup & Settings</h2></div>
+          <div class="card"><h3>Theme</h3>
+            <div class="settings-row"><span>Dark Mode</span><button class="btn btn-sm btn-secondary" id="themeToggle">${isDark ? 'Switch to Light' : 'Switch to Dark'}</button></div>
+          </div>
+          <div class="card"><h3>Export</h3>
+            <div class="settings-list">
+              <button class="btn btn-secondary" id="exportCsvBtn">Export Transactions (CSV)</button>
+              <button class="btn btn-secondary" id="exportJsonBtn">Export Full Backup (JSON)</button>
+            </div>
+          </div>
+          <div class="card"><h3>Import / Restore</h3>
+            <div class="settings-list">
+              <input type="file" id="importJsonInput" accept=".json" style="display:none;">
+              <button class="btn btn-secondary" id="importJsonBtn">Import JSON Backup</button>
+              <p style="font-size:13px;color:var(--text-secondary);">Importing will replace existing data. You will be asked to confirm.</p>
+            </div>
+          </div>
+          <div class="card"><h3>Data Management</h3>
+            <div class="settings-list">
+              <button class="btn btn-danger" id="clearDataBtn">Clear All Data</button>
+              <p style="font-size:13px;color:var(--text-secondary);">This will permanently delete all transactions, categories, and settings from this browser. Cannot be undone.</p>
+            </div>
+          </div>
+          <div class="card"><h3>About Storage</h3>
+            <p style="font-size:14px;color:var(--text-secondary);">All records are stored locally in your browser's IndexedDB on this device. No data is sent to any server. Clearing browser data will remove your records. Use export to keep a personal backup.</p>
+          </div>
+        `;
+        document.getElementById('themeToggle').addEventListener('click', async () => {
+          const newTheme = document.body.classList.contains('dark') ? 'light' : 'dark';
+          document.body.classList.toggle('dark', newTheme === 'dark');
+          await saveSetting('theme', newTheme); renderApp();
+        });
+        document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+        document.getElementById('importJsonBtn').addEventListener('click', () => document.getElementById('importJsonInput').click());
+        document.getElementById('importJsonInput').addEventListener('change', handleImportJSON);
+        document.getElementById('clearDataBtn').addEventListener('click', async () => {
+          if (!confirm('WARNING: This will permanently delete ALL transactions, categories, and settings. Continue?')) return;
+          try {
+            for (const s of [STORE_TRANSACTIONS, STORE_CATEGORIES, STORE_SETTINGS]) {
+              const tx = db.transaction(s, 'readwrite'); tx.objectStore(s).clear();
+              await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+            }
+            await loadTransactions(); await loadCategories(); await loadSettings(); await ensureDefaultCategories();
+            renderApp(); showToast('All data cleared');
+          } catch (err) { showToast('Clear failed: ' + err.message); }
+        });
+      }
+
+      async function exportCSV() {
+        const filtered = filterAndSort(transactions);
+        if (filtered.length === 0) { showToast('No transactions to export'); return; }
+        const headers = ['Date','Type','Amount','Category','Description','Payment Method','Status'];
+        const rows = filtered.map(t => [t.date || '', t.type, t.amount, t.category || '', (t.description || '').replace(/"/g, '""'), t.paymentMethod || '', t.status || ''].map(v => `"${v}"`).join(','));
+        const blob = new Blob([headers.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob); const a = document.createElement('a');
+        a.href = url; a.download = 'transactions-' + getTodayString() + '.csv'; a.click(); URL.revokeObjectURL(url);
+        showToast('CSV exported');
+      }
+
+      async function exportJSON() {
+        try {
+          const allTx = await dbGetAll(STORE_TRANSACTIONS);
+          const allCats = await dbGetAll(STORE_CATEGORIES);
+          const allSettings = await dbGetAll(STORE_SETTINGS);
+          const backup = { version: 1, exportedAt: new Date().toISOString(), transactions: allTx, categories: allCats, settings: allSettings };
+          const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob); const a = document.createElement('a');
+          a.href = url; a.download = 'expense-backup-' + getTodayString() + '.json'; a.click(); URL.revokeObjectURL(url);
+          showToast('JSON backup exported');
+        } catch (err) { showToast('Export failed: ' + err.message); }
+      }
+
+      async function handleImportJSON(event) {
+        const file = event.target.files[0]; if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (!data.transactions || !Array.isArray(data.transactions) || !data.categories || !Array.isArray(data.categories)) throw new Error('Invalid backup structure');
+          if (!confirm('This will REPLACE all existing transactions, categories, and settings. Continue?')) { event.target.value = ''; return; }
+          showLoading(true);
+          for (const store of [STORE_TRANSACTIONS, STORE_CATEGORIES, STORE_SETTINGS]) {
+            const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).clear();
+            await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+          }
+          for (const store of [STORE_TRANSACTIONS, STORE_CATEGORIES, STORE_SETTINGS]) {
+            const tx = db.transaction(store, 'readwrite'); const os = tx.objectStore(store);
+            if (store === STORE_TRANSACTIONS && data.transactions) data.transactions.forEach(item => os.put(item));
+            else if (store === STORE_CATEGORIES && data.categories) data.categories.forEach(item => os.put(item));
+            else if (store === STORE_SETTINGS && data.settings) data.settings.forEach(item => os.put(item));
+            await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+          }
+          await loadTransactions(); await loadCategories(); await loadSettings();
+          showLoading(false); renderApp(); showToast('Backup restored successfully');
+        } catch (err) { showLoading(false); showToast('Import failed: ' + err.message); event.target.value = ''; }
+      }
+
+      // ==================== NAVIGATION ====================
+      function switchSection(section) {
+        currentSection = section;
+        document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.section === section));
+        renderApp();
+      }
+      function initNav() {
+        document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchSection(btn.dataset.section)));
+      }
+      function initGlobalListeners() {
+        document.getElementById('appContainer').addEventListener('click', (e) => {
+          const editBtn = e.target.closest('.edit-tx');
+          if (editBtn) { const tx = transactions.find(t => t.id === editBtn.dataset.id); if (tx) renderEditModal(tx); }
+          const deleteBtn = e.target.closest('.delete-tx');
+          if (deleteBtn) {
+            if (!confirm('Delete this transaction? This cannot be undone.')) return;
+            dbDelete(STORE_TRANSACTIONS, deleteBtn.dataset.id).then(async () => { await loadTransactions(); renderApp(); showToast('Transaction deleted'); }).catch(err => showToast('Delete failed: ' + err.message));
+          }
+        });
+      }
+
+      // ==================== BOOTSTRAP ====================
+      async function init() {
+        showLoading(true);
+        await initializeDatabase();
+        initNav();
+        initGlobalListeners();
+        renderApp();
+        showLoading(false);
+      }
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
